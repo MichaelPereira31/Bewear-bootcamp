@@ -20,7 +20,15 @@ export const auth = betterAuth({
     schema
   }),
   user: {
-    modelName: "userTable"
+    modelName: "userTable",
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "customer",
+        input: false,
+      },
+    },
   },
   session: {
     modelName: "sessionTable"

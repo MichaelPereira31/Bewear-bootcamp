@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -14,10 +14,11 @@ const MyOrdersPage = async () => {
     headers: await headers(),
   });
   if (!session?.user.id) {
-    redirect("/login");
+    redirect("/authentication");
   }
   const orders = await db.query.orderTable.findMany({
-    where: eq(orderTable.userId, session?.user.id),
+    where: eq(orderTable.userId, session.user.id),
+    orderBy: desc(orderTable.createdAt),
     with: {
       items: {
         with: {
@@ -34,11 +35,14 @@ const MyOrdersPage = async () => {
   return (
     <>
       <Header />
-      <div className="relative h-[300px] w-full rounded-3xl lg:mx-auto lg:min-h-[500px] lg:max-w-[1024px] p-5">
+      <div className="w-full p-5 lg:mx-auto lg:max-w-[1024px]">
+        <h1 className="mb-5 text-xl font-semibold">Meus pedidos</h1>
         <Orders
           orders={orders.map((order) => ({
             id: order.id,
             totalPriceInCents: order.totalPriceInCents,
+            shippingPriceInCents: order.shippingPriceInCents,
+            paymentMethod: order.paymentMethod,
             status: order.status,
             createdAt: order.createdAt,
             items: order.items.map((item) => ({
@@ -46,7 +50,9 @@ const MyOrdersPage = async () => {
               imageUrl: item.productVariant.imageUrl,
               productName: item.productVariant.product.name,
               productVariantName: item.productVariant.name,
-              priceInCents: item.productVariant.priceInCents,
+              material: item.material,
+              // preço gravado no momento do pedido
+              priceInCents: item.priceInCents,
               quantity: item.quantity,
             })),
           }))}

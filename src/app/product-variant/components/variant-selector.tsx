@@ -2,25 +2,35 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { productVariantTable } from "@/db/schema";
+import { getProductImageUrl } from "@/lib/image";
+import { cn } from "@/lib/utils";
 
 interface VariantSelectorProps {
-  variants: (typeof productVariantTable.$inferSelect)[]; // Adjust the type based on your actual variant structure
-  selectedVariant?: string; // Optional slug for highlighting the selected variant
+  variants: (typeof productVariantTable.$inferSelect)[];
+  selectedVariant?: string;
 }
 
 const VariantSelector = ({ variants, selectedVariant }: VariantSelectorProps) => {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-3">
       {variants.map((variant) => (
-        <Link key={variant.id} href={`/product-variant/${variant.slug}`}
-        className={selectedVariant === variant.slug ? "border-2 border-blue-500 rounded-xl" : ""}
+        <Link
+          key={variant.id}
+          href={`/product-variant/${variant.slug}`}
+          title={variant.name}
+          className={cn(
+            "bg-muted relative h-16 w-16 overflow-hidden rounded-xl border-2 transition-colors",
+            selectedVariant === variant.slug
+              ? "border-primary"
+              : "hover:border-primary/40 border-transparent",
+          )}
         >
           <Image
-            src={variant.imageUrl.match(/https?:\/\/[^"]+/)?.[0] as string}
+            src={getProductImageUrl(variant.imageUrl)}
             alt={variant.name}
-            width={68}
-            height={68}
-            className="rounded-xl"
+            fill
+            sizes="64px"
+            className="object-cover"
           />
         </Link>
       ))}

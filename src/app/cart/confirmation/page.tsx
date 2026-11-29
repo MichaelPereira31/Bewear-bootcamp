@@ -6,6 +6,7 @@ import Header from "@/components/common/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { db } from "@/db";
 import { auth } from "@/lib/auth";
+import { getCartTotalInCents } from "@/lib/cart";
 
 import CartSummary from "../components/cart-summary";
 import { formatAddress } from "../identification/helpers/address";
@@ -16,7 +17,7 @@ const ConfirmationPage = async () => {
     headers: await headers(),
   });
   if (!session?.user.id) {
-    redirect("/");
+    redirect("/authentication");
   }
   const cart = await db.query.cartTable.findFirst({
     where: (cart, { eq }) => eq(cart.userId, session.user.id),
@@ -36,10 +37,7 @@ const ConfirmationPage = async () => {
   if (!cart || cart?.items.length === 0) {
     redirect("/");
   }
-  const cartTotalInCents = cart.items.reduce(
-    (acc, item) => acc + item.productVariant.priceInCents * item.quantity,
-    0,
-  );
+  const cartTotalInCents = getCartTotalInCents(cart.items);
   if (!cart.shippingAddress) {
     redirect("/cart/identification");
   }
@@ -51,9 +49,10 @@ const ConfirmationPage = async () => {
           subtotalInCents={cartTotalInCents}
           totalInCents={cartTotalInCents}
           products={cart.items.map((item) => ({
-            id: item.productVariant.id,
+            id: item.id,
             name: item.productVariant.product.name,
             variantName: item.productVariant.name,
+              material: item.material,
             quantity: item.quantity,
             priceInCents: item.productVariant.priceInCents,
             imageUrl: item.productVariant.imageUrl,
@@ -64,7 +63,6 @@ const ConfirmationPage = async () => {
             <CardTitle>Identificação</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            <CardContent className="space-y-6">
               <Card>
                 <CardContent>
                   <p className="text-sm">
@@ -81,7 +79,7 @@ const ConfirmationPage = async () => {
                   </div>
                   <div className="space-y-2 md:space-y-3">
                     <p className="text-sm font-semibold text-blue-900 md:text-base lg:text-lg">
-                      Ao finalizar o pedido, leia as informações abaixo:
+                      Como funciona após o envio do pedido
                     </p>
                     <p className="text-xs leading-relaxed text-blue-800 md:text-sm lg:text-base">
                       Nosso consultor entrará em contato para confirmar seu
@@ -90,44 +88,13 @@ const ConfirmationPage = async () => {
                       sua localização e <strong>finalizar o pagamento</strong>.
                     </p>
                     <p className="text-xs text-blue-700 italic md:text-sm">
-                      Você será contactado em até 24 horas.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Checkbox de termos e condições */}
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 md:p-5">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-5 items-center">
-                    <input
-                      id="terms-accepted"
-                      name="terms-accepted"
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                      required
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <label
-                      htmlFor="terms-accepted"
-                      className="cursor-pointer text-sm font-medium text-gray-900"
-                    >
-                      Aceito os termos e condições
-                    </label>
-                    <p className="text-xs leading-relaxed text-gray-600">
-                      Confirmo que estou ciente de que o{" "}
-                      <strong>valor final do frete será calculado</strong> pelo
-                      nosso consultor com base na minha localização e que serei
-                      contactado para confirmação do pedido e finalização do
-                      pagamento.
+                      Você será contatado em até 24 horas.
                     </p>
                   </div>
                 </div>
               </div>
 
               <FinishOrderButton />
-            </CardContent>
           </CardContent>
         </Card>
       </div>

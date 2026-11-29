@@ -26,12 +26,11 @@ export const removeProductFromCart = async (data: RemoveProductFromCartSchema) =
       cart: true
     }
   });
-  if (cartItem?.cart.userId !== session.user.id) {
-    throw new Error("Unauthorized");
-  }
-
   if (!cartItem) {
     throw new Error("Cart item not found");
+  }
+  if (cartItem.cart.userId !== session.user.id) {
+    throw new Error("Unauthorized");
   }
 
   await db

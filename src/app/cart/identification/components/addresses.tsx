@@ -7,8 +7,11 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { PatternFormat } from "react-number-format";
 import { toast } from "sonner";
-import z from "zod";
 
+import {
+  CreateShippingAddressSchema,
+  createShippingAddressSchema,
+} from "@/actions/cart/create-shipping-address/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,21 +34,9 @@ import { useUserAddresses } from "@/hooks/queries/use-user-addresses";
 
 import { formatAddress } from "../helpers/address";
 
-const formSchema = z.object({
-  email: z.email("E-mail inválido"),
-  fullName: z.string().min(1, "Nome completo é obrigatório"),
-  cpf: z.string().min(14, "CPF inválido"),
-  phone: z.string().min(15, "Celular inválido"),
-  zipCode: z.string().min(9, "CEP inválido"),
-  address: z.string().min(1, "Endereço é obrigatório"),
-  number: z.string().min(1, "Número é obrigatório"),
-  complement: z.string().optional(),
-  neighborhood: z.string().min(1, "Bairro é obrigatório"),
-  city: z.string().min(1, "Cidade é obrigatória"),
-  state: z.string().min(1, "Estado é obrigatório"),
-});
+const formSchema = createShippingAddressSchema;
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = CreateShippingAddressSchema;
 
 interface AddressesProps {
   shippingAddresses: (typeof shippingAddressTable.$inferSelect)[];
@@ -83,6 +74,27 @@ const Addresses = ({
       state: "",
     },
   });
+
+  const handleZipCodeLookup = async (zipCode: string) => {
+    const digits = zipCode.replace(/\D/g, "");
+    if (digits.length !== 8) return;
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      const data = await response.json();
+      if (data.erro) {
+        toast.error("CEP não encontrado");
+        return;
+      }
+      const options = { shouldValidate: true };
+      form.setValue("address", data.logradouro ?? "", options);
+      form.setValue("neighborhood", data.bairro ?? "", options);
+      form.setValue("city", data.localidade ?? "", options);
+      form.setValue("state", data.uf ?? "", options);
+      form.setFocus("number");
+    } catch {
+      // Sem rede ou ViaCEP fora do ar: o cliente preenche manualmente.
+    }
+  };
 
   const onSubmit = async (values: FormValues) => {
     try {
@@ -258,7 +270,7 @@ const Addresses = ({
                       >
                         {updateCartShippingAddressMutation.isPending
                           ? "Processando..."
-                          : "Continuar para Pagamento"}
+                          : "Revisar pedido"}
                         <ArrowRight className="h-5 w-5" />
                       </Button>
                     </div>
@@ -407,6 +419,10 @@ const Addresses = ({
                                 customInput={Input}
                                 className="h-12 text-base"
                                 {...field}
+                                onBlur={(event) => {
+                                  field.onBlur();
+                                  handleZipCodeLookup(event.target.value);
+                                }}
                               />
                             </FormControl>
                             <FormMessage />

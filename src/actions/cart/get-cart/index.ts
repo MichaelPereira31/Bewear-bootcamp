@@ -5,13 +5,15 @@ import { headers } from "next/headers";
 import { db } from "@/db";
 import { cartTable } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { getCartTotalInCents } from "@/lib/cart";
 
 export const getCart = async () => {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
   if (!session?.user) {
-    throw new Error("Unauthorized");
+    // Visitante sem login: carrinho vazio, sem erro.
+    return null;
   }
   const cart = await db.query.cartTable.findFirst({
     where: (cart, { eq }) => eq(cart.userId, session.user.id),
@@ -42,9 +44,6 @@ export const getCart = async () => {
   }
   return {
     ...cart,
-    totalPriceInCents: cart.items.reduce(
-      (acc, item) => acc + item.productVariant.priceInCents * item.quantity,
-      0,
-    ),
+    totalPriceInCents: getCartTotalInCents(cart.items),
   };
 };

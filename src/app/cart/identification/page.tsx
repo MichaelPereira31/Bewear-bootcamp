@@ -7,16 +7,17 @@ import Header from "@/components/common/header";
 import { db } from "@/db";
 import { shippingAddressTable } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { getCartTotalInCents } from "@/lib/cart";
 
 import CartSummary from "../components/cart-summary";
-import Addresses from "./componets/addresses";
+import Addresses from "./components/addresses";
 
 const IdentificationPage = async () => {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
   if (!session?.user.id) {
-    redirect("/");
+    redirect("/authentication");
   }
   const cart = await db.query.cartTable.findFirst({
     where: (cart, { eq }) => eq(cart.userId, session.user.id),
@@ -39,10 +40,7 @@ const IdentificationPage = async () => {
   const shippingAddresses = await db.query.shippingAddressTable.findMany({
     where: eq(shippingAddressTable.userId, session.user.id),
   });
-  const cartTotalInCents = cart.items.reduce(
-    (acc, item) => acc + item.productVariant.priceInCents * item.quantity,
-    0,
-  );
+  const cartTotalInCents = getCartTotalInCents(cart.items);
   return (
     <div>
       <Header />
@@ -52,9 +50,10 @@ const IdentificationPage = async () => {
             subtotalInCents={cartTotalInCents}
             totalInCents={cartTotalInCents}
             products={cart.items.map((item) => ({
-              id: item.productVariant.id,
+              id: item.id,
               name: item.productVariant.product.name,
               variantName: item.productVariant.name,
+              material: item.material,
               quantity: item.quantity,
               priceInCents: item.productVariant.priceInCents,
               imageUrl: item.productVariant.imageUrl,

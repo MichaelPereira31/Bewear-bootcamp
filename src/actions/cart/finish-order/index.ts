@@ -1,18 +1,20 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
+import { MIN_QUANTITY } from "@/app/helpers/constantData";
 import { db } from "@/db";
-import {
-  cartItemTable,
-  cartTable,
-  orderItemTable,
-  orderTable,
-} from "@/db/schema";
+import { cartTable, orderItemTable, orderTable } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { getCartTotalInCents } from "@/lib/cart";
 
-export const finishOrder = async () => {
+import { FinishOrderSchema, finishOrderSchema } from "./schema";
+
+export const finishOrder = async (data: FinishOrderSchema) => {
+  const { contactPreference } = finishOrderSchema.parse(data);
+
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -31,58 +33,60 @@ export const finishOrder = async () => {
       },
     },
   });
-  if (!cart) {
-    throw new Error("Cart not found");
+  if (!cart || cart.items.length === 0) {
+    throw new Error("Cart is empty");
   }
-  if (!cart.shippingAddress) {
+  const shippingAddress = cart.shippingAddress;
+  if (!shippingAddress) {
     throw new Error("Shipping address not found");
   }
-  const totalPriceInCents = cart.items.reduce(
-    (acc, item) => acc + item.productVariant.priceInCents * item.quantity,
-    0,
-  );
-  let orderId: string | undefined;
-  await db.transaction(async (tx) => {
-    if (!cart.shippingAddress) {
-      throw new Error("Shipping address not found");
-    }
+  if (cart.items.some((item) => item.quantity < MIN_QUANTITY)) {
+    throw new Error(`Quantidade mínima por item é ${MIN_QUANTITY}`);
+  }
+
+  const totalPriceInCents = getCartTotalInCents(cart.items);
+
+  const orderId = await db.transaction(async (tx) => {
     const [order] = await tx
       .insert(orderTable)
       .values({
-        email: cart.shippingAddress.email,
-        zipCode: cart.shippingAddress.zipCode,
-        country: cart.shippingAddress.country,
-        phone: cart.shippingAddress.phone,
-        cpfOrCnpj: cart.shippingAddress.cpfOrCnpj,
-        city: cart.shippingAddress.city,
-        complement: cart.shippingAddress.complement,
-        neighborhood: cart.shippingAddress.neighborhood,
-        number: cart.shippingAddress.number,
-        recipientName: cart.shippingAddress.recipientName,
-        state: cart.shippingAddress.state,
-        street: cart.shippingAddress.street,
         userId: session.user.id,
+        shippingAddressId: shippingAddress.id,
+        recipientName: shippingAddress.recipientName,
+        street: shippingAddress.street,
+        number: shippingAddress.number,
+        complement: shippingAddress.complement,
+        city: shippingAddress.city,
+        state: shippingAddress.state,
+        neighborhood: shippingAddress.neighborhood,
+        zipCode: shippingAddress.zipCode,
+        country: shippingAddress.country,
+        phone: shippingAddress.phone,
+        email: shippingAddress.email,
+        cpfOrCnpj: shippingAddress.cpfOrCnpj,
         totalPriceInCents,
-        shippingAddressId: cart.shippingAddress!.id,
+        contactPreference,
+        termsAcceptedAt: new Date(),
       })
       .returning();
     if (!order) {
       throw new Error("Failed to create order");
     }
-    orderId = order.id;
-    const orderItemsPayload: Array<typeof orderItemTable.$inferInsert> =
+    await tx.insert(orderItemTable).values(
       cart.items.map((item) => ({
         orderId: order.id,
         productVariantId: item.productVariant.id,
         quantity: item.quantity,
         priceInCents: item.productVariant.priceInCents,
-      }));
-    await tx.insert(orderItemTable).values(orderItemsPayload);
+        material: item.material,
+      })),
+    );
+    // cart_item é removido em cascata
     await tx.delete(cartTable).where(eq(cartTable.id, cart.id));
-    await tx.delete(cartItemTable).where(eq(cartItemTable.cartId, cart.id));
+    return order.id;
   });
-  if (!orderId) {
-    throw new Error("Failed to create order");
-  }
+
+  revalidatePath("/my-orders");
+  revalidatePath("/admin/orders");
   return { orderId };
 };
