@@ -24,13 +24,18 @@ export const Cart = () => {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon">
+        <Button variant="outline" size="icon" className="relative" aria-label="Carrinho">
           <ShoppingBasketIcon />
+          {!!cart?.items.length && (
+            <span className="bg-primary text-primary-foreground absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold">
+              {cart.items.length}
+            </span>
+          )}
         </Button>
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>Carrinho</SheetTitle>
+          <SheetTitle className="font-display text-2xl">Carrinho</SheetTitle>
         </SheetHeader>
 
         <div className="flex h-full flex-col px-5 pb-5">
@@ -49,6 +54,7 @@ export const Cart = () => {
                       item.productVariant.priceInCents
                     }
                     quantity={item.quantity}
+                    material={item.material}
                   />
                 ))}
               </div>
@@ -67,19 +73,24 @@ export const Cart = () => {
               <Separator />
 
               <div className="flex items-center justify-between text-xs font-medium">
-                <p>Entrega</p>
-                <p>GRÁTIS</p>
+                <p>Frete</p>
+                <p className="text-amber-600">A combinar</p>
               </div>
 
               <Separator />
 
               <div className="flex items-center justify-between text-xs font-medium">
-                <p>Total</p>
+                <p>Total estimado</p>
                 <p>{formatCentsToBRL(cart?.totalPriceInCents ?? 0)}</p>
               </div>
 
-              <Button className="mt-5 rounded-full">
-                <Link href="/cart/identification">Finalizar compra</Link>
+              <p className="text-muted-foreground text-xs">
+                O frete, a forma de pagamento e a entrega são combinados com
+                nosso consultor após o envio do pedido.
+              </p>
+
+              <Button className="rounded-full cursor-pointer" asChild>
+                <Link href="/cart/identification">Continuar pedido</Link>
               </Button>
             </div>
           ) : (
@@ -110,7 +121,7 @@ export const Cart = () => {
               </p>
 
               {/* Botão para continuar comprando */}
-              <Button className="rounded-full px-8" asChild>
+              <Button className="rounded-full px-8 cursor-pointer" asChild>
                 <Link href="/">
                   <svg
                     className="mr-2 h-4 w-4"
