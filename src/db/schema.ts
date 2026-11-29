@@ -9,6 +9,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+export const userRole = pgEnum("user_role", ["customer", "admin"]);
+
 export const userTable = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -17,6 +19,7 @@ export const userTable = pgTable("user", {
     .$defaultFn(() => false)
     .notNull(),
   image: text("image"),
+  role: userRole().notNull().default("customer"),
   createdAt: timestamp("created_at")
     .$defaultFn(() => /* @__PURE__ */ new Date())
     .notNull(),
@@ -93,7 +96,7 @@ export const productTable = pgTable("product", {
   id: uuid().primaryKey().defaultRandom(),
   categoryId: uuid("category_id")
     .notNull()
-    .references(() => categoryTable.id, { onDelete: "set null" }),
+    .references(() => categoryTable.id, { onDelete: "restrict" }),
   name: text().notNull(),
   slug: text().notNull().unique(),
   description: text().notNull(),
@@ -201,6 +204,8 @@ export const cartItemTable = pgTable("cart_item", {
     .notNull()
     .references(() => productVariantTable.id, { onDelete: "cascade" }),
   quantity: integer("quantity").notNull().default(1),
+  // tecido escolhido pelo cliente (ver src/lib/materials.ts)
+  material: text("material").notNull().default("a_definir"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -216,9 +221,19 @@ export const cartItemRelations = relations(cartItemTable, ({ one }) => ({
 }));
 
 export const orderStatus = pgEnum("order_status", [
-  "pending",
+  "awaiting_contact",
+  "in_service",
+  "awaiting_payment",
   "paid",
+  "shipped",
+  "delivered",
   "canceled",
+]);
+
+export const contactPreference = pgEnum("contact_preference", [
+  "whatsapp",
+  "phone",
+  "email",
 ]);
 
 export const orderTable = pgTable("order", {
@@ -226,9 +241,11 @@ export const orderTable = pgTable("order", {
   userId: text("user_id")
     .notNull()
     .references(() => userTable.id, { onDelete: "cascade" }),
-  shippingAddressId: uuid("shipping_address_id")
-    .notNull()
-    .references(() => shippingAddressTable.id, { onDelete: "set null" }),
+  // Os dados do endereço são copiados no pedido; o vínculo é opcional.
+  shippingAddressId: uuid("shipping_address_id").references(
+    () => shippingAddressTable.id,
+    { onDelete: "set null" },
+  ),
   recipientName: text().notNull(),
   street: text().notNull(),
   number: text().notNull(),
@@ -242,8 +259,20 @@ export const orderTable = pgTable("order", {
   email: text().notNull(),
   cpfOrCnpj: text().notNull(),
   totalPriceInCents: integer("total_price_in_cents").notNull(),
-  status: orderStatus().notNull().default("pending"),
+  status: orderStatus().notNull().default("awaiting_contact"),
+  contactPreference: contactPreference("contact_preference")
+    .notNull()
+    .default("whatsapp"),
+  termsAcceptedAt: timestamp("terms_accepted_at").notNull().defaultNow(),
+  // null = frete ainda não combinado com o consultor
+  shippingPriceInCents: integer("shipping_price_in_cents"),
+  paymentMethod: text("payment_method"),
+  consultantNotes: text("consultant_notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
 });
 
 export const orderRelations = relations(orderTable, ({ one, many }) => ({
@@ -268,6 +297,7 @@ export const orderItemTable = pgTable("order_item", {
     .references(() => productVariantTable.id, { onDelete: "restrict" }),
   quantity: integer("quantity").notNull(),
   priceInCents: integer("price_in_cents").notNull(),
+  material: text("material").notNull().default("a_definir"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

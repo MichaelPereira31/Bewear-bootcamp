@@ -29,6 +29,20 @@
       "when": 1762989961946,
       "tag": "0003_majestic_talkback",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795710088772,
+      "tag": "0004_consultant_flow",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795713461469,
+      "tag": "0005_item_material",
+      "breakpoints": true
     }
   ]
 }

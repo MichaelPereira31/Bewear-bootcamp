@@ -1,7 +1,13 @@
 import crypto from "crypto";
 
 import { db } from ".";
-import { categoryTable, productTable, productVariantTable } from "./schema";
+import {
+  categoryTable,
+  orderItemTable,
+  orderTable,
+  productTable,
+  productVariantTable,
+} from "./schema";
 
 const productImages = {
   Mochila: {
@@ -542,6 +548,18 @@ async function main() {
   try {
     // Limpar dados existentes
     console.log("🧹 Limpando dados existentes...");
+    const existingOrderItems = await db.$count(orderItemTable);
+    if (existingOrderItems > 0) {
+      if (process.env.SEED_FORCE !== "true") {
+        console.error(
+          `❌ Existem ${existingOrderItems} itens de pedido no banco. A seed recria os produtos e apagaria esses pedidos.\n` +
+            "   Rode com SEED_FORCE=true para apagar os pedidos e continuar.",
+        );
+        process.exit(1);
+      }
+      console.log("⚠️  SEED_FORCE=true: apagando pedidos existentes...");
+      await db.delete(orderTable);
+    }
     await db.delete(productVariantTable);
     await db.delete(productTable);
     await db.delete(categoryTable);
